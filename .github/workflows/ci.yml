@@ -1,0 +1,76 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  test:
+    name: Python ${{ matrix.python-version }}
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        python-version: ["3.12", "3.13"]
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+
+      - name: Install package
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -e ".[dev]"
+
+      - name: Package metadata and import check
+        run: |
+          python - <<'PY'
+          import importlib.metadata
+          import xcode_agent
+
+          assert importlib.metadata.version("xcode-agent") == xcode_agent.__version__
+          print(f"xcode-agent {xcode_agent.__version__}")
+          PY
+
+      - name: Compile Python sources
+        run: python -m compileall -q src tests
+
+      - name: Run pytest
+        run: python -m pytest -q
+
+      - name: Run ruff
+        run: python -m ruff check .
+
+      - name: CLI smoke
+        env:
+          OPENAI_API_KEY: ""
+        run: |
+          set -euo pipefail
+          smoke_dir="$RUNNER_TEMP/xcode-agent-smoke"
+          mkdir -p "$smoke_dir"
+
+          xcode-agent --version
+          xcode-agent init "$smoke_dir"
+          xcode-agent doctor --strict --root "$smoke_dir"
+          xcode-agent config --root "$smoke_dir" validate
+          xcode-agent model --root "$smoke_dir" check fake
+          xcode-agent agent run "Inspect workspace and finish." --root "$smoke_dir" --model fake
+
+          printf 'STATUS = "pending"\n' > "$smoke_dir/app.py"
+          printf 'STATUS = "approved"\n' > "$smoke_dir/app.expected.py"
+          patch_json="$(xcode-agent patch --root "$smoke_dir" create app.py --content-file "$smoke_dir/app.expected.py")"
+          patch_id="$(python -c 'import json,sys; print(json.load(sys.stdin)["content"]["patch_id"])' <<< "$patch_json")"
+          review_json="$(xcode-agent patch --root "$smoke_dir" review "$patch_id")"
+          approval_id="$(python -c 'import json,sys; print(json.load(sys.stdin)["content"]["approval"]["approval_id"])' <<< "$review_json")"
+          xcode-agent approval --root "$smoke_dir" list
+          xcode-agent approval --root "$smoke_dir" show "$approval_id"
+          xcode-agent approval --root "$smoke_dir" approve "$approval_id" --apply
+          grep 'STATUS = "approved"' "$smoke_dir/app.py"
+
+      - name: Examples smoke
+        run: python -m pytest -q tests/examples

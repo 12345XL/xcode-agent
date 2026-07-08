@@ -1,0 +1,47 @@
+[build-system]
+requires = ["hatchling>=1.25"]
+build-backend = "hatchling.build"
+
+[project]
+name = "xcode-agent"
+version = "0.1.0"
+description = "Local-first open source MVP code-agent system with safe patch flow and model profiles."
+readme = "README.md"
+requires-python = ">=3.12"
+license = { text = "MIT" }
+authors = [{ name = "Xcode Agent Contributors" }]
+dependencies = [
+  "keyring>=25,<26",
+  "rich>=13.9",
+  "textual>=1.0,<9",
+]
+
+[project.optional-dependencies]
+dev = [
+  "pytest>=8.0",
+  "ruff>=0.8",
+]
+mcp = [
+  "mcp>=1.28,<2",
+]
+
+[project.scripts]
+xcode-agent = "xcode_agent.cli:main"
+xcode = "xcode_agent.interactive:main"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/xcode_agent"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+src = ["src", "tests"]
+exclude = [".pytest-tmp", "examples"]
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["src"]
+addopts = "--basetemp=.pytest-tmp"

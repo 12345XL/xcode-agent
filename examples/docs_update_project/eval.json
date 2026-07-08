@@ -1,0 +1,10 @@
+{
+  "name": "docs_update_project_demo",
+  "cases": [
+    {
+      "name": "fake_agent_smoke",
+      "task": "Inspect the docs update demo instructions.",
+      "assertions": ["final_status_ok", "plan_created", "context_budget_respected"]
+    }
+  ]
+}

@@ -1,0 +1,10 @@
+{
+  "name": "phase_e_smoke",
+  "cases": [
+    {
+      "name": "inspect_workspace",
+      "task": "Inspect workspace",
+      "assertions": ["final_status_ok", "plan_created", "context_budget_respected"]
+    }
+  ]
+}
